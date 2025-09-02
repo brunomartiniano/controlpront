@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Detalhes do Paciente{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <!-- Título -->
+  <div class="d-flex align-items-center mb-4">
+    <i class="bi bi-person-vcard fs-2 text-primary me-2"></i>
+    <h2 class="mb-0 text-primary">Detalhes do Paciente</h2>
+  </div>
+
+  {% if erro %}
+    <div class="alert alert-danger d-flex align-items-center">
+      <i class="bi bi-x-circle-fill me-2"></i> {{ erro }}
+    </div>
+
+  {% elif paciente %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="row gy-4">
+          <!-- Coluna Esquerda -->
+          <div class="col-md-6">
+            <h5 class="text-secondary mb-3">
+              <i class="bi bi-card-list me-1"></i> Informações Básicas
+            </h5>
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item"><strong>Prontuário:</strong> {{ paciente.prontuario }}</li>
+              <li class="list-group-item"><strong>Nome:</strong> {{ paciente.nome }}</li>
+              <li class="list-group-item"><strong>Nome Social:</strong> {{ paciente.nome_social|default:"—" }}</li>
+              <li class="list-group-item"><strong>Nascimento:</strong> {{ paciente.data_nascimento|default:"—" }}</li>
+              <li class="list-group-item"><strong>Sexo:</strong> {{ paciente.sexo|default:"—" }}</li>
+              <li class="list-group-item"><strong>Telefone:</strong> {{ paciente.telefone_residencial|default:"—" }}</li>
+              <li class="list-group-item"><strong>UF:</strong> {{ paciente.uf|default:"—" }}</li>
+              <li class="list-group-item"><strong>RG:</strong> {{ paciente.rg|default:"—" }}</li>
+            </ul>
+          </div>
+
+          <!-- Coluna Direita -->
+          <div class="col-md-6">
+            <h5 class="text-secondary mb-3">
+              <i class="bi bi-hospital me-1"></i> Informações Complementares
+            </h5>
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item"><strong>Nome da Mãe:</strong> {{ paciente.nome_mae }}</li>
+              <li class="list-group-item"><strong>CPF:</strong> {{ paciente.cpf|default:"—" }}</li>
+              <li class="list-group-item"><strong>Idade:</strong> {{ paciente.idade|default:"—" }} anos</li>
+              <li class="list-group-item"><strong>Sexo Biológico:</strong> {{ paciente.sexo_biologico|default:"—" }}</li>
+              <li class="list-group-item"><strong>Nome do Pai:</strong> {{ paciente.nome_pai|default:"—" }}</li>
+              <li class="list-group-item"><strong>Estado Civil:</strong> {{ paciente.estado_civil|default:"—" }}</li>
+              <li class="list-group-item"><strong>Naturalidade:</strong> {{ paciente.naturalidade|default:"—" }}</li>
+              <li class="list-group-item"><strong>CNS (SUS):</strong> {{ paciente.cnes|default:"—" }}</li>
+              <li class="list-group-item"><strong>Leito:</strong> {{ paciente.leito|default:"—" }}</li>
+              <li class="list-group-item"><strong>Internação:</strong> {{ paciente.data_internacao|date:"d/m/Y H:i" }}</li>
+              <li class="list-group-item"><strong>Unidade:</strong> {{ paciente.unidade_internacao|default:"—" }}</li>
+              <li class="list-group-item"><strong>Óbito:</strong> {{ paciente.data_obito|default:"—" }}</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  {% else %}
+    <div class="alert alert-warning d-flex align-items-center mt-4">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i> Paciente não encontrado.
+    </div>
+  {% endif %}
+
+  <!-- Botão Voltar para Entrega Parcial do Lote (Logística) -->
+  {% if lote_id %}
+  <a href="{% url 'core:confirmar_entrega_parcial' lote_id %}" class="btn btn-outline-secondary mt-4">
+    <i class="bi bi-arrow-left-circle me-1"></i> Voltar para Entrega Parcial
+  </a>
+  {% else %}
+  <a href="/" class="btn btn-outline-secondary mt-4">
+    <i class="bi bi-arrow-left-circle me-1"></i> Voltar
+  </a>
+  {% endif %}
+</div>
+{% endblock %}

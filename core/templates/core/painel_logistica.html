@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Painel da Logística{% endblock %}
+
+{% block content %}
+
+<style>
+  .logi-card { transition: box-shadow .2s, transform .2s; border-width: 2px !important; }
+  .logi-card:hover { box-shadow: 0 8px 20px rgba(0,0,0,.12); transform: translateY(-2px); }
+  .badge-status { font-weight: 600; }
+</style>
+
+<div class="container my-4">
+  <h2 class="fw-bold mb-4 text-primary">
+    <i class="bi bi-truck"></i> Painel da Logística
+  </h2>
+
+  <a href="{% url 'core:painel_logistica' %}" class="btn btn-outline-secondary mb-4">
+    <i class="bi bi-arrow-clockwise me-1"></i> Atualizar Painel
+  </a>
+
+  {% for lote in lotes %}
+    <div class="card logi-card mb-3
+      {% if lote.tipo|lower == 'devolucao' %} border-warning
+      {% else %} border-primary
+      {% endif %}">
+      <div class="card-body d-flex justify-content-between flex-wrap">
+
+        <!-- Coluna ESQUERDA -->
+        <div class="pe-3">
+          {% with tipo=lote.tipo|lower|cut:" " status=lote.status|lower|cut:" " %}
+            <h5 class="mb-1 fw-bold">
+              {% if tipo == 'entrega' %}
+                {% if status == 'pendente' %}
+                  <a href="{% url 'core:confirmar_entrega_parcial' lote.pk %}" class="text-decoration-none link-success">
+                    <i class="bi bi-check-square me-1"></i>{{ lote.numero_lote }}
+                    <small class="text-muted">Conferir e Entregar</small>
+                  </a>
+                {% elif status == 'em_deslocamento' or status == 'em_transito' %}
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="text-decoration-none link-warning">
+                    <i class="bi bi-box-arrow-in-down me-1"></i>{{ lote.numero_lote }}
+                    <small class="text-muted">Confirmar Recebimento</small>
+                  </a>
+                {% else %}
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="text-decoration-none link-primary">
+                    <i class="bi bi-hash me-1"></i>{{ lote.numero_lote }}
+                  </a>
+                {% endif %}
+              {% elif tipo == 'devolucao' %}
+                {% if status == 'pendente' or status == 'aberta' %}
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="text-decoration-none link-primary">
+                    <i class="bi bi-hash me-1"></i>{{ lote.numero_lote }}
+                    <small class="text-muted">Conferir/Coletar</small>
+                  </a>
+                {% else %}
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="text-decoration-none link-primary">
+                    <i class="bi bi-hash me-1"></i>{{ lote.numero_lote }}
+                  </a>
+                {% endif %}
+              {% else %}
+                <a href="{% url 'core:detalhe_lote' lote.pk %}" class="text-decoration-none link-primary">
+                  <i class="bi bi-hash me-1"></i>{{ lote.numero_lote }}
+                </a>
+              {% endif %}
+            </h5>
+          {% endwith %}
+
+          {% with first=lote.movimentacoes.first %}
+            <p class="mb-1">
+              <strong>Tipo:</strong>
+              {% if lote.tipo|lower == 'devolucao' %}
+                <span class="badge text-bg-warning">Devolução</span>
+              {% else %}
+                <span class="badge text-bg-primary">Entrega</span>
+              {% endif %}
+              &nbsp;|&nbsp;
+              <strong>Origem:</strong> {{ first.setor_origem.nome }}
+              &nbsp;|&nbsp;
+              <strong>Destino:</strong> {{ first.setor_destino.nome }}
+            </p>
+          {% endwith %}
+
+          <p class="mb-0">
+            <strong>Status:</strong>
+            <span class="badge badge-status
+              {% if lote.status == 'concluida' %} text-bg-success
+              {% elif lote.status == 'pendente' %} text-bg-secondary
+              {% elif lote.status == 'aberta' %} text-bg-warning
+              {% elif lote.status == 'em_preparacao' %} text-bg-info
+              {% else %} text-bg-primary
+              {% endif %}">
+              {{ lote.get_status_display }}
+            </span>
+          </p>
+        </div>
+
+        <!-- Coluna DIREITA -->
+        <div class="text-end">
+          <p class="mb-1 small"><strong>Criado em:</strong><br>{{ lote.criado_em|date:"d/m/Y H:i" }}</p>
+          <p class="mb-2 small"><strong>Total de prontuários:</strong> {{ lote.movimentacoes.count }}</p>
+
+          {% with s=lote.status|lower|cut:" " t=lote.tipo|lower|cut:" " %}
+            {% if s == 'pendente' and t == 'entrega' %}
+              <a href="{% url 'core:confirmar_entrega_parcial' lote.pk %}" class="btn btn-sm btn-outline-success">
+                <i class="bi bi-check-square"></i> Entregar Prontuários
+              </a>
+            {% elif s == 'em_deslocamento' and t == 'entrega' %}
+              <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-sm btn-outline-warning">
+                <i class="bi bi-box-arrow-in-down"></i> Confirmar Recebimento
+              </a>
+            {% elif t == 'devolucao' and s == 'pendente' %}
+              <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-clipboard-check"></i> Conferir/Coletar
+              </a>
+            {% elif t == 'devolucao' and s == 'aberta' %}
+              <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-clipboard-check"></i> Conferir/Coletar
+              </a>
+            {% endif %}
+          {% endwith %}
+        </div>
+
+      </div>
+    </div>
+  {% empty %}
+    <p class="text-muted">Nenhum lote pendente no momento.</p>
+  {% endfor %}
+
+  {% if movimentacoes_logistica %}
+    <div class="mt-5">
+      <h4 class="text-secondary mb-3">
+        <i class="bi bi-clock-history me-2"></i> Últimas movimentações realizadas por você
+      </h4>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered table-hover">
+          <thead class="table-light">
+            <tr>
+              <th>Nº Lote</th>
+              <th>Prontuário</th>
+              <th>Paciente</th>
+              <th>Tipo</th>
+              <th>Status</th>
+              <th>Origem</th>
+              <th>Destino</th>
+              <th>Seu Setor</th>
+              <th>Data/Hora</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in movimentacoes_logistica %}
+              <tr>
+                <td>{{ m.lote.numero_lote }}</td>
+                <td>{{ m.prontuario.numero }}</td>
+                <td>{{ m.prontuario.paciente_nome }}</td>
+                <td>{{ m.get_tipo_display }}</td>
+                <td>{{ m.get_status_display }}</td>
+                <td>{{ m.setor_origem.nome }}</td>
+                <td>{{ m.setor_destino.nome }}</td>
+                <td>{{ m.usuario_solicitante.usuariosetor.setor.nome }}</td>
+                <td>{{ m.data_hora|date:"d/m/Y H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

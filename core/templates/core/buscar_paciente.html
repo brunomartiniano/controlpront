@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Buscar Paciente no AGHU{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-primary fw-bold fs-2">
+    <i class="bi bi-search me-2"></i> Buscar Paciente no AGHU
+  </h2>
+
+
+  <form method="get" class="mb-4 d-flex" role="search">
+    <input type="text" name="q" class="form-control me-2" placeholder="Digite o número do prontuário..." value="{{ prontuario_busca }}">
+    <button type="submit" class="btn btn-primary">Buscar</button>
+  </form>
+
+  {% if paciente %}
+    <div class="card shadow">
+      <div class="card-body">
+        <h5 class="card-title mb-3">Dados do Paciente</h5>
+        <p><strong>Prontuário:</strong> {{ paciente.prontuario }}</p>
+        <p><strong>Nome:</strong> {{ paciente.nome }}</p>
+        <p><strong>Data de Internação:</strong> {{ paciente.data_internacao|date:"d/m/Y H:i" }}</p>
+        <p><strong>Nome da Mãe:</strong> {{ paciente.nome_mae }}</p>
+        <p><strong>Data de Nascimento:</strong> {{ paciente.dt_nascimento|date:"d/m/Y" }}</p>
+
+        <!-- Botão com ícone para detalhes -->
+        <a href="{% url 'aghu:detalhes_paciente' paciente.prontuario %}" class="btn btn-outline-primary mt-3">
+          <i class="bi bi-info-circle"></i> Ver Detalhes
+        </a>
+      </div>
+    </div>
+  {% elif prontuario_busca %}
+    <div class="alert alert-warning mt-3">Nenhum paciente encontrado com o prontuário {{ prontuario_busca }}.</div>
+  {% endif %}
+</div>
+{% endblock %}

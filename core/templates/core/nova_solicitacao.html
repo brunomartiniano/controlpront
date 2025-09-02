@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Nova Movimentação de Prontuário{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+  <div class="card shadow {% if tipo_lote == 'entrega' %}border-success{% elif tipo_lote == 'devolucao' %}border-warning{% endif %}">
+    <div class="card-body p-4">
+
+      <h2 class="mb-4 fw-bold fs-2 text-primary">
+        <i class="bi bi-folder-plus me-2"></i> Solicitação de Movimentação
+      </h2>
+
+      {% if messages %}
+        {% for msg in messages|slice:":1" %}
+          <div class="alert alert-{{ msg.tags }} alert-dismissible fade show" role="alert">
+            <i class="bi bi-info-circle-fill me-1"></i> {{ msg|safe }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      <form method="post" class="row g-3 align-items-end mb-4">
+        {% csrf_token %}
+        <div class="col-md-4 col-lg-3">
+          <label class="form-label fw-semibold">Tipo de Lote</label>
+          <select name="tipo_lote" class="form-select" required>
+            <option value="" {% if not tipo_lote %}selected{% endif %}>-- selecione --</option>
+            <option value="entrega" {% if tipo_lote == 'entrega' %}selected{% endif %}>Entrega (SAME → Setor)</option>
+            <option value="devolucao" {% if tipo_lote == 'devolucao' %}selected{% endif %}>Devolução (Setor → SAME)</option>
+          </select>
+        </div>
+
+        <div class="col-md-5 col-lg-4">
+          <label class="form-label fw-semibold" for="novo_prontuario">Número do Prontuário</label>
+          <input type="text" name="novo_prontuario" id="novo_prontuario"
+                 class="form-control" placeholder="Digite o número">
+        </div>
+
+        <div class="col-md-3 col-lg-2 d-grid">
+          <button type="submit" name="adicionar" class="btn btn-primary mt-md-4">
+            <i class="bi bi-plus-circle"></i> Adicionar
+          </button>
+        </div>
+      </form>
+
+      <h5 class="text-secondary mb-2">Prontuários Selecionados</h5>
+      <div class="table-responsive mb-4">
+        <table class="table table-bordered align-middle text-center">
+          <thead class="table-light">
+            <tr>
+              <th>Prontuário</th>
+              <th class="text-start">Paciente</th>
+              <th>Data Nasc.</th>
+              <th>Status Atual</th>
+              <th>Internação</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if prontuarios %}
+              {% for p in prontuarios %}
+              <tr
+                class="{% if tipo_lote == 'entrega' and p.status != 'arquivo' %}table-danger{% endif %}
+                       {% if p.internado %}table-info{% endif %}">
+                <td class="fw-semibold">{{ p.numero }}</td>
+                <td class="text-start">{{ p.paciente_nome }}</td>
+                <td>
+                  {% if p.dt_nascimento %}
+                    {{ p.dt_nascimento|date:"d/m/Y" }}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td>
+                  {% if p.status == 'arquivo' %}
+                    <span class="badge bg-success"><i class="bi bi-box-seam me-1"></i>Arquivado</span>
+                  {% elif p.status == 'ocupado' %}
+                    <span class="badge bg-danger"><i class="bi bi-person-lock me-1"></i>Ocupado</span>
+                  {% elif p.status %}
+                    <span class="badge bg-warning text-dark"><i class="bi bi-arrow-repeat me-1"></i>{{ p.status|capfirst }}</span>
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if p.internado %}
+                    <span class="badge bg-primary"><i class="bi bi-hospital me-1"></i>Internado</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Não internado</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <a href="?remover={{ p.numero }}" class="btn btn-sm btn-outline-danger" title="Remover">
+                    <i class="bi bi-trash"></i>
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="6" class="text-muted">Nenhum prontuário adicionado.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="cadastrar" value="1">
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="observacoes">Observações (opcional)</label>
+          <textarea name="observacoes" id="observacoes" rows="2"
+                    class="form-control" placeholder="Alguma instrução adicional?"></textarea>
+        </div>
+
+        <div class="d-flex justify-content-end">
+          <button type="submit"
+                  class="btn btn-lg {% if tipo_lote == 'entrega' %}btn-success{% elif tipo_lote == 'devolucao' %}btn-warning text-dark{% else %}btn-secondary{% endif %}"
+                  {% if not prontuarios or not tipo_lote %}disabled{% endif %}
+                  title="Adicione prontuários e selecione o tipo para habilitar">
+            <i class="bi bi-check-circle me-1"></i> Criar Lote de Movimentação
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% comment %}Badge colorido para o status de movimentação/lote{% endcomment %}
+
+{% if status == "pendente" %}
+  <span class="badge bg-secondary">Pendente</span>
+
+{% elif status == "em_preparacao" %}
+  <span class="badge bg-warning text-dark">Em Preparação</span>
+
+{% elif status == "em_deslocamento" %}
+  <span class="badge bg-info text-dark">Em Deslocamento</span>
+
+{% elif status == "em_transito" %}
+  <span class="badge bg-primary">Em Trânsito</span>
+
+{% elif status == "concluida" %}
+  <span class="badge bg-success">Concluída</span>
+
+{% else %}
+  <span class="badge bg-dark">Desconhecido</span>
+{% endif %}

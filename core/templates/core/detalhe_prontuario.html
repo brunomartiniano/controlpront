@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Detalhes do Lote{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+  <!-- Cabeçalho do Lote -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h4 class="text-primary fw-bold mb-3">
+        <i class="bi bi-box-seam me-2"></i>Detalhes do Lote <span class="text-dark">#{{ lote.numero_lote }}</span>
+      </h4>
+
+      <div class="row mb-2">
+        <div class="col-md-6">
+          <p><strong>Status:</strong> <span class="badge bg-secondary">{{ lote.get_status_display }}</span></p>
+          <p><strong>Tipo:</strong> {{ lote.get_tipo_display }}</p>
+        </div>
+        <div class="col-md-6">
+          <p><strong>Criado em:</strong> {{ lote.criado_em|date:"d/m/Y H:i" }}</p>
+          <p><strong>Observações:</strong> {{ lote.observacoes|default:"—" }}</p>
+        </div>
+      </div>
+
+      {% if lote.tipo == 'solicitacao' and lote.status == 'aberta' %}
+        <form method="post" action="{% url 'core:encaminhar_lote' lote.pk %}" class="text-end">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-warning">
+            <i class="bi bi-truck me-1"></i> Encaminhar para Logística
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Tabela de Movimentações -->
+  <div class="card shadow-sm">
+    <div class="card-body">
+      <h5 class="fw-bold text-primary">
+        <i class="bi bi-journal-text me-2"></i>Prontuários no Lote
+      </h5>
+
+      {% if lote.tipo == "entrega" and lote.status == "pendente" %}
+      <form method="post" action="{% url 'core:entregar_lote_logistica' lote.pk %}">
+        {% csrf_token %}
+      {% endif %}
+
+      <div class="table-responsive">
+        <table class="table table-hover table-sm mt-3 align-middle">
+          <thead class="table-light">
+            <tr>
+              {% if lote.tipo == "entrega" and lote.status == "pendente" %}
+                <th><input type="checkbox" id="check-all"></th>
+              {% endif %}
+              <th>Prontuário</th>
+              <th>Paciente</th>
+              <th>Internação</th>
+              <th><i class="bi bi-clock me-1"></i>Prazo</th>
+              <th><i class="bi bi-hourglass-split me-1"></i>Dias</th>
+              <th><i class="bi bi-exclamation-circle me-1"></i>Atraso</th>
+              <th>Tipo</th>
+              <th>Origem</th>
+              <th>Destino</th>
+              <th>Status</th>
+              <th>Data</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in movimentacoes %}
+            <tr {% if m.em_atraso %}class="table-danger fw-bold"{% endif %}>
+              {% if lote.tipo == "entrega" and lote.status == "pendente" and m.status == "pendente" %}
+                <td><input type="checkbox" name="mov_ids" value="{{ m.id }}"></td>
+              {% elif lote.tipo == "entrega" and lote.status == "pendente" %}
+                <td></td>
+              {% endif %}
+              <td class="text-muted">#{{ m.prontuario.numero }}</td>
+              <td>{{ m.prontuario.paciente_nome }}</td>
+              <td>
+                {% if m.internado %}
+                  <span class="badge bg-success">Internado</span>
+                {% else %}
+                  <span class="badge bg-secondary">Não internado</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if m.internado %}
+                  <span class="badge bg-info">31 dias</span>
+                {% else %}
+                  <span class="badge bg-warning text-dark">5 dias</span>
+                {% endif %}
+              </td>
+              <td>{{ m.dias_em_posse }}</td>
+              <td>
+                {% if m.em_atraso %}
+                  <span class="badge bg-danger">Sim</span>
+                {% else %}
+                  <span class="badge bg-success">Não</span>
+                {% endif %}
+              </td>
+              <td>{{ m.get_tipo_display }}</td>
+              <td>{{ m.setor_origem.nome }}</td>
+              <td>{{ m.setor_destino.nome }}</td>
+              <td>
+                <span class="badge 
+                  {% if m.status == 'concluida' %}bg-success
+                  {% elif m.status == 'em_transito' %}bg-primary
+                  {% else %}bg-secondary
+                  {% endif %}">
+                  {{ m.get_status_display }}
+                </span>
+              </td>
+              <td>{{ m.data_hora|date:"d/m/Y H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="12" class="text-center text-muted">Nenhuma movimentação neste lote.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if lote.tipo == "entrega" and lote.status == "pendente" %}
+        <div class="text-end mt-3">
+          <button type="submit" class="btn btn-success" id="submit-btn" disabled>
+            <i class="bi bi-check-circle me-1"></i> Confirmar Entrega dos Selecionados
+          </button>
+        </div>
+      </form>
+      {% endif %}
+
+      <div class="mt-4">
+        <a href="{% url 'core:lista_lotes' %}" class="btn btn-outline-primary">
+          <i class="bi bi-arrow-left me-1"></i> Voltar para lista de lotes
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- JS para habilitar/desabilitar botão de envio -->
+{% if lote.tipo == "entrega" and lote.status == "pendente" %}
+<script>
+  const checkAll = document.getElementById("check-all");
+  const checkboxes = document.querySelectorAll('input[name="mov_ids"]');
+  const submitBtn = document.getElementById("submit-btn");
+
+  function updateBtn() {
+    const checked = Array.from(checkboxes).some(cb => cb.checked);
+    submitBtn.disabled = !checked;
+  }
+
+  checkAll?.addEventListener("change", e => {
+    checkboxes.forEach(cb => cb.checked = e.target.checked);
+    updateBtn();
+  });
+
+  checkboxes.forEach(cb => cb.addEventListener("change", updateBtn));
+  updateBtn();
+</script>
+{% endif %}
+{% endblock %}

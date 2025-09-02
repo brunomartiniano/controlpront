@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Detalhes do Lote #{{ lote.numero_lote }}{% endblock %}
+
+{% block content %}
+{% with modo=request.GET.modo|default:"" useri=usuario_interno %}
+
+<div class="container mt-4">
+
+  <!-- Cabeçalho -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <h4 class="text-primary fw-bold mb-2">
+            <i class="bi bi-box-seam me-2"></i> Lote #{{ lote.numero_lote }}
+          </h4>
+          <div class="d-flex flex-wrap gap-3">
+            <span class="badge {% if lote.status == 'concluida' %}bg-success{% elif lote.status == 'pendente' %}bg-secondary{% elif lote.status == 'aberta' %}bg-warning text-dark{% elif lote.status == 'em_preparacao' %}bg-info{% elif lote.status == 'em_deslocamento' %}bg-primary{% else %}bg-secondary{% endif %}">
+              {{ lote.get_status_display }}
+            </span>
+            {% if lote.tipo == "entrega" %}
+              <span class="badge text-bg-primary">Entrega</span>
+            {% else %}
+              <span class="badge text-bg-warning">Devolução</span>
+            {% endif %}
+            <span class="text-muted">Criado em {{ lote.criado_em|date:"d/m/Y H:i" }}</span>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2">
+          {# ENTREGAS — SAME encaminha quando aberta/pendente #}
+          {% if lote.tipo == "entrega" and useri and useri.nivel_acesso == "same" and modo != "encaminhar" %}
+            {% if lote.status == "aberta" or lote.status == "pendente" %}
+              <a href="?modo=encaminhar" class="btn btn-primary">
+                <i class="bi bi-send-check me-1"></i> Encaminhar para Logística
+              </a>
+            {% endif %}
+          {% endif %}
+
+          {# DEVOLUÇÃO — SAME pode encaminhar direto #}
+          {% if lote.tipo == "devolucao" and useri and useri.nivel_acesso == "same" %}
+            {% if lote.status == "aberta" or lote.status == "pendente" %}
+              <form method="post" action="{% url 'core:encaminhar_lote_devolucao' lote.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-warning" type="submit">
+                  <i class="bi bi-send-check me-1"></i> Encaminhar Devolução
+                </button>
+              </form>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="mt-2">
+        <small class="text-muted"><strong>Observações do lote:</strong> {{ lote.observacoes|default:"—" }}</small>
+      </div>
+    </div>
+  </div>
+
+  {# ==== Define action do formulário (sem parênteses nos if/elif) ==== #}
+  {% if modo == "encaminhar" %}
+    {% url 'core:encaminhar_lote' lote.pk as action_url %}
+
+  {% elif lote.tipo == "entrega" and lote.status == "pendente" and useri and useri.nivel_acesso == "logistica" %}
+    {% url 'core:entregar_lote_logistica' lote.pk as action_url %}
+  {% elif lote.tipo == "entrega" and lote.status == "pendente" and useri and useri.nivel_acesso == "admin" %}
+    {% url 'core:entregar_lote_logistica' lote.pk as action_url %}
+
+  {% elif lote.tipo == "devolucao" and lote.status == "pendente" and useri and useri.nivel_acesso == "logistica" %}
+    {% url 'core:coletar_lote_logistica' lote.pk as action_url %}
+  {% elif lote.tipo == "devolucao" and lote.status == "pendente" and useri and useri.nivel_acesso == "admin" %}
+    {% url 'core:coletar_lote_logistica' lote.pk as action_url %}
+
+  {% elif lote.tipo == "devolucao" and lote.status == "aberta" and useri and useri.nivel_acesso == "logistica" %}
+    {% url 'core:coletar_lote_logistica' lote.pk as action_url %}
+  {% elif lote.tipo == "devolucao" and lote.status == "aberta" and useri and useri.nivel_acesso == "admin" %}
+    {% url 'core:coletar_lote_logistica' lote.pk as action_url %}
+
+  {% elif lote.status == "em_deslocamento" and lote.tipo == "entrega" %}
+    {% url 'core:confirmar_recebimento_lote' lote.pk as action_url %}
+  {% elif lote.status == "em_deslocamento" and lote.tipo == "devolucao" %}
+    {% url 'core:confirmar_devolucao_lote' lote.pk as action_url %}
+
+  {% else %}
+    {% with "#" as action_url %}{% endwith %}
+  {% endif %}
+
+  <form id="form-lote" method="post" action="{{ action_url|default:'#' }}">
+    {% csrf_token %}
+
+    <!-- Lista de Prontuários -->
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="fw-bold text-primary mb-3">
+          <i class="bi bi-journal-text me-2"></i> Prontuários no Lote
+        </h5>
+
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle">
+            <thead class="table-light">
+              <tr>
+                {% if modo == "encaminhar" or lote.status == "pendente" or lote.status == "em_deslocamento" or lote.status == "aberta" %}
+                  <th style="width:32px;"><input type="checkbox" id="check-all"></th>
+                {% endif %}
+                <th>Prontuário</th>
+                <th>Paciente</th>
+                <th>Internação</th>
+                <th>Prazo</th>
+                <th>Dias</th>
+                <th>Atraso</th>
+                <th>Volume</th>
+                <th>Tipo</th>
+                <th>Origem</th>
+                <th>Destino</th>
+                <th>Status</th>
+                <th>Data</th>
+                {% if modo == "encaminhar" %}<th style="width:80px;">Obs.</th>{% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in movimentacoes %}
+                <tr {% if m.em_atraso_calc %}class="table-danger fw-bold"{% endif %}>
+                  {# Seleção: SEM parênteses nas condições #}
+                  {% if modo == "encaminhar" %}
+                    {% if m.status == "aberta" or m.status == "pendente" %}
+                      <td><input type="checkbox" class="mov-checkbox" name="mov_ids" value="{{ m.id }}" form="form-lote"></td>
+                    {% else %}<td></td>{% endif %}
+
+                  {% elif lote.tipo == "entrega" and lote.status == "pendente" %}
+                    {% if m.status == "pendente" or m.status == "em_preparacao" %}
+                      <td><input type="checkbox" class="mov-checkbox" name="mov_ids" value="{{ m.id }}" form="form-lote"></td>
+                    {% else %}<td></td>{% endif %}
+
+                  {% elif lote.tipo == "devolucao" and lote.status == "pendente" %}
+                    {% if m.status == "aberta" or m.status == "pendente" %}
+                      <td><input type="checkbox" class="mov-checkbox" name="mov_ids" value="{{ m.id }}" form="form-lote"></td>
+                    {% else %}<td></td>{% endif %}
+
+                  {% elif lote.tipo == "devolucao" and lote.status == "aberta" %}
+                    {% if m.status == "aberta" or m.status == "pendente" %}
+                      <td><input type="checkbox" class="mov-checkbox" name="mov_ids" value="{{ m.id }}" form="form-lote"></td>
+                    {% else %}<td></td>{% endif %}
+
+                  {% elif lote.status == "em_deslocamento" %}
+                    {% if m.status == "em_deslocamento" %}
+                      <td><input type="checkbox" class="mov-checkbox" name="mov_ids" value="{{ m.id }}" form="form-lote"></td>
+                    {% else %}<td></td>{% endif %}
+
+                  {% else %}
+                    {% if modo %}<td></td>{% endif %}
+                  {% endif %}
+
+                  <td>
+                    <a href="{% url 'core:detalhes_paciente' m.prontuario.numero %}">#{{ m.prontuario.numero }}</a>
+                    {% if m.observacoes %}
+                      <i class="bi bi-sticky text-warning ms-1" title="Há observações"></i>
+                    {% endif %}
+                    {% if m.em_faturamento %}
+                      <span class="badge bg-danger ms-1"><i class="bi bi-cash-coin me-1"></i>Faturamento</span>
+                    {% endif %}
+                  </td>
+
+                  <td>{{ m.prontuario.paciente_nome }}</td>
+
+                  <td>
+                    {% if m.internado_calc %}
+                      <span class="badge bg-success">Internado</span>
+                    {% else %}
+                      <span class="badge bg-secondary">Não</span>
+                    {% endif %}
+                  </td>
+
+                  <td>
+                    {% if m.internado_calc %}
+                      <span class="badge bg-info">31 dias</span>
+                    {% else %}
+                      <span class="badge bg-warning text-dark">5 dias</span>
+                    {% endif %}
+                  </td>
+
+                  <td>{{ m.dias_calc }}</td>
+
+                  <td>
+                    {% if m.em_atraso_calc %}
+                      <span class="badge bg-danger">Sim</span>
+                    {% else %}
+                      <span class="badge bg-success">Não</span>
+                    {% endif %}
+                  </td>
+
+                  <td>
+                    <span class="badge bg-primary">V{{ m.ultimo_volume_calc|default:0 }}</span>
+                  </td>
+
+                  <td>{{ m.get_tipo_display }}</td>
+                  <td>{{ m.setor_origem.nome|default:"—" }}</td>
+                  <td>{{ m.setor_destino.nome|default:"—" }}</td>
+
+                  <td>
+                    <span class="badge
+                      {% if m.status == 'concluida' %}bg-success
+                      {% elif m.status == 'em_deslocamento' %}bg-primary fw-bold
+                      {% elif m.status == 'em_preparacao' %}bg-info fw-bold
+                      {% elif m.status == 'pendente' or m.status == 'aberta' %}bg-secondary
+                      {% else %}bg-secondary{% endif %}">
+                      {{ m.get_status_display }}
+                    </span>
+                  </td>
+
+                  <td>{{ m.data_hora|date:"d/m/Y H:i" }}</td>
+
+                  {% if modo == "encaminhar" %}
+                    <td class="text-end">
+                      <button type="button" class="btn btn-sm btn-outline-secondary"
+                              data-bs-toggle="collapse" data-bs-target="#obsRow-{{ m.id }}">
+                        <i class="bi bi-pencil-square"></i>
+                      </button>
+                    </td>
+                  {% endif %}
+                </tr>
+
+                {% if modo == "encaminhar" %}
+                  <tr id="obsRow-{{ m.id }}" class="collapse">
+                    <td colspan="14">
+                      <div class="border rounded p-3 bg-light">
+                        <label for="obs_{{ m.id }}" class="form-label fw-semibold">
+                          Observação do prontuário #{{ m.prontuario.numero }} (opcional)
+                        </label>
+                        <textarea id="obs_{{ m.id }}" name="obs_{{ m.id }}" rows="3"
+                                  class="form-control"
+                                  placeholder="Ex.: restrições, anexos, urgência, contato do setor…">{{ m.observacoes }}</textarea>
+                        <small class="text-muted">Será salva na movimentação ao encaminhar.</small>
+                      </div>
+                    </td>
+                  </tr>
+                {% endif %}
+              {% empty %}
+                <tr><td colspan="14" class="text-center text-muted">Nenhuma movimentação neste lote.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {# Rodapé de ações (sem parênteses) #}
+        {% if modo == "encaminhar" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-primary" disabled
+                    formaction="{% url 'core:encaminhar_lote' lote.pk %}">
+              <i class="bi bi-send-check me-1"></i> Encaminhar Selecionados
+            </button>
+          </div>
+
+        {% elif lote.tipo == "entrega" and lote.status == "pendente" and useri and useri.nivel_acesso == "logistica" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-success" disabled
+                    formaction="{% url 'core:entregar_lote_logistica' lote.pk %}">
+              <i class="bi bi-check-circle me-1"></i> Confirmar Entrega
+            </button>
+          </div>
+        {% elif lote.tipo == "entrega" and lote.status == "pendente" and useri and useri.nivel_acesso == "admin" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-success" disabled
+                    formaction="{% url 'core:entregar_lote_logistica' lote.pk %}">
+              <i class="bi bi-check-circle me-1"></i> Confirmar Entrega
+            </button>
+          </div>
+
+        {% elif lote.tipo == "devolucao" and lote.status == "pendente" and useri and useri.nivel_acesso == "logistica" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-warning" disabled
+                    formaction="{% url 'core:coletar_lote_logistica' lote.pk %}">
+              <i class="bi bi-box-arrow-in-down me-1"></i> Confirmar Coleta
+            </button>
+          </div>
+        {% elif lote.tipo == "devolucao" and lote.status == "pendente" and useri and useri.nivel_acesso == "admin" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-warning" disabled
+                    formaction="{% url 'core:coletar_lote_logistica' lote.pk %}">
+              <i class="bi bi-box-arrow-in-down me-1"></i> Confirmar Coleta
+            </button>
+          </div>
+
+        {% elif lote.tipo == "devolucao" and lote.status == "aberta" and useri and useri.nivel_acesso == "logistica" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-warning" disabled
+                    formaction="{% url 'core:coletar_lote_logistica' lote.pk %}">
+              <i class="bi bi-box-arrow-in-down me-1"></i> Confirmar Coleta
+            </button>
+          </div>
+        {% elif lote.tipo == "devolucao" and lote.status == "aberta" and useri and useri.nivel_acesso == "admin" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-warning" disabled
+                    formaction="{% url 'core:coletar_lote_logistica' lote.pk %}">
+              <i class="bi bi-box-arrow-in-down me-1"></i> Confirmar Coleta
+            </button>
+          </div>
+
+        {% elif lote.status == "em_deslocamento" and lote.tipo == "entrega" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-primary" disabled
+                    formaction="{% url 'core:confirmar_recebimento_lote' lote.pk %}">
+              <i class="bi bi-check-circle me-1"></i> Confirmar Recebimento
+            </button>
+          </div>
+        {% elif lote.status == "em_deslocamento" and lote.tipo == "devolucao" %}
+          <div class="text-end mt-3">
+            <button type="submit" id="submit-btn" class="btn btn-primary" disabled
+                    formaction="{% url 'core:confirmar_devolucao_lote' lote.pk %}">
+              <i class="bi bi-check-circle me-1"></i> Confirmar Devolução
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+
+  <div class="mt-4">
+    <a href="{% url 'core:lista_lotes' %}" class="btn btn-outline-primary">
+      <i class="bi bi-arrow-left me-1"></i> Voltar para lista de lotes
+    </a>
+  </div>
+
+  {# Script para check-all e habilitar botão #}
+  {% if modo == "encaminhar" or lote.status == "pendente" or lote.status == "em_deslocamento" or lote.status == "aberta" %}
+  <script>
+    (function () {
+      const boxes = Array.from(document.querySelectorAll('.mov-checkbox'));
+      const submitBtn = document.getElementById('submit-btn');
+
+      function updateBtn(){
+        if (!submitBtn) return;
+        submitBtn.disabled = !boxes.some(cb => cb.checked);
+      }
+
+      const checkAll = document.getElementById('check-all');
+      if (checkAll) {
+        checkAll.addEventListener('change', function (e) {
+          boxes.forEach(cb => cb.checked = e.target.checked);
+          updateBtn();
+        });
+      }
+      boxes.forEach(cb => cb.addEventListener('change', updateBtn));
+      updateBtn();
+    })();
+  </script>
+  {% endif %}
+
+</div>
+{% endwith %}
+{% endblock %}

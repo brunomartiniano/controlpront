@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Histórico do Prontuário{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-primary">
+    <i class="bi bi-clock-history me-2"></i> Histórico do Prontuário {{ prontuario_numero }}
+  </h2>
+
+  {% if movimentacoes %}
+    <ul class="list-group shadow-sm">
+      {% for mov in movimentacoes %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <div>
+            {% if mov.tipo == "solicitacao" %}
+              <span class="badge bg-info text-dark me-2">{{ mov.get_tipo_display }}</span>
+            {% elif mov.tipo == "entrega" %}
+              <span class="badge bg-success me-2">{{ mov.get_tipo_display }}</span>
+            {% elif mov.tipo == "devolucao" %}
+              <span class="badge bg-warning text-dark me-2">{{ mov.get_tipo_display }}</span>
+            {% else %}
+              <span class="badge bg-secondary me-2">{{ mov.get_tipo_display }}</span>
+            {% endif %}
+            <br>
+            <small class="text-muted">
+              {{ mov.data_hora|date:"d/m/Y H:i" }} por {{ mov.usuario_solicitante.get_full_name }}
+            </small>
+          </div>
+          <span class="badge bg-secondary rounded-pill">
+            {{ mov.usuario_solicitante.username }}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="alert alert-warning d-flex align-items-center mt-4">
+      <i class="bi bi-info-circle-fill me-2"></i>
+      Nenhuma movimentação encontrada para este prontuário.
+    </div>
+  {% endif %}
+
+  <a href="{% url 'core:dashboard' %}" class="btn btn-outline-secondary mt-4">
+    <i class="bi bi-arrow-left-circle me-1"></i> Voltar para o Dashboard
+  </a>
+</div>
+{% endblock %}

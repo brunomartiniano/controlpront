@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Pendências{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <!-- Cabeçalho padrão -->
+  <div class="card shadow-sm mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <div class="d-flex align-items-center me-auto">
+        <i class="bi bi-exclamation-triangle-fill text-warning fs-3 me-2"></i>
+        <div>
+          <h4 class="mb-0 fw-bold">Pendências</h4>
+          <small class="text-muted">
+            {% if filtro_tipo == "entrega" %}Somente Entregas
+            {% elif filtro_tipo == "devolucao" %}Somente Devoluções
+            {% else %}Todos os tipos{% endif %}
+            • {{ pendencias|length }} item{{ pendencias|length|pluralize }}
+          </small>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge rounded-pill bg-primary-subtle text-primary">Entrega {{ total_entregas }}</span>
+        <span class="badge rounded-pill bg-warning-subtle text-dark">Devolução {{ total_devolucoes }}</span>
+        <span class="badge rounded-pill bg-secondary-subtle text-secondary">Total {{ total_geral }}</span>
+      </div>
+    </div>
+
+    <div class="card-footer">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-auto">
+          <label for="tipo" class="visually-hidden">Tipo</label>
+          <select id="tipo" name="tipo" class="form-select form-select-sm" style="min-width:180px">
+            <option value="">Todos os tipos</option>
+            <option value="entrega"   {% if filtro_tipo == "entrega" %}selected{% endif %}>Entrega</option>
+            <option value="devolucao" {% if filtro_tipo == "devolucao" %}selected{% endif %}>Devolução</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label for="q" class="visually-hidden">Buscar</label>
+          <input id="q" name="q" type="search" value="{{ q }}" class="form-control form-control-sm"
+                 placeholder="Buscar: nº prontuário ou nome do paciente" style="min-width:320px">
+        </div>
+        <div class="col-auto">
+          <button class="btn btn-sm btn-primary" type="submit">
+            <i class="bi bi-funnel"></i> Filtrar
+          </button>
+          {% if filtro_tipo or q %}
+            <a class="btn btn-sm btn-outline-secondary" href="/pendencias/">Limpar</a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if pendencias %}
+    <!-- Lista de cartões, um por pendência -->
+    <div class="d-flex flex-column gap-2">
+      {% for m in pendencias %}
+      <div class="card shadow-sm"
+           style="border-left:4px solid {% if m.tipo == 'entrega' %}var(--bs-primary){% else %}var(--bs-warning){% endif %};">
+        <div class="card-body py-2">
+          <div class="d-flex flex-wrap align-items-center gap-3">
+
+            <!-- Coluna: Tipo -->
+            <div style="width:110px">
+              {% if m.tipo == 'entrega' %}
+                <span class="badge rounded-pill bg-primary">Entrega</span>
+              {% else %}
+                <span class="badge rounded-pill bg-warning text-dark">Devolução</span>
+              {% endif %}
+            </div>
+
+            <!-- Coluna: Prontuário / Paciente -->
+            <div class="flex-grow-1">
+              {% url 'core:detalhe_prontuario' m.prontuario.numero as pront_url %}
+              <div class="fw-semibold">
+                <a class="text-decoration-none" href="{{ pront_url|default:'#' }}">#{{ m.prontuario.numero }}</a>
+                — <span class="text-muted">{{ m.prontuario.paciente_nome }}</span>
+              </div>
+              <div class="small text-muted">
+                <i class="bi bi-diagram-3 me-1"></i>
+                {{ m.setor_origem.nome }} <i class="bi bi-arrow-right-short mx-1"></i> {{ m.setor_destino.nome }}
+                · <i class="bi bi-calendar-event ms-1 me-1"></i> {{ m.data_hora|date:"d/m/Y H:i" }}
+                {% if m.em_atraso %}
+                  · <span class="badge bg-danger ms-1">Em atraso</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Coluna: Ações -->
+            <div class="d-flex flex-wrap gap-2 ms-auto">
+
+              {% if m.tipo == 'entrega' %}
+                {% if usuario_interno %}
+                  {% if usuario_interno.nivel_acesso == 'logistica' or usuario_interno.nivel_acesso == 'admin' %}
+                    <form method="post" action="/pendencias/mov/{{ m.id }}/nao-entregue/" class="form-action">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <input type="hidden" name="obs" class="obs-input" value="">
+                      <button class="btn btn-sm btn-outline-danger btn-action" type="submit"
+                              data-ask-obs="true" title="Marcar como não entregue">
+                        <i class="bi bi-x-circle"></i> Não entregue
+                      </button>
+                    </form>
+
+                    <form method="post" action="/pendencias/mov/{{ m.id }}/reprogramar-entrega/" class="form-action">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <button class="btn btn-sm btn-outline-primary btn-action" type="submit" title="Criar novo lote">
+                        <i class="bi bi-box-seam"></i> Reprogramar
+                      </button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+              {% else %}
+                {% if usuario_interno %}
+                  {% if usuario_interno.nivel_acesso == 'same' or usuario_interno.nivel_acesso == 'admin' %}
+                    <form method="post" action="/pendencias/mov/{{ m.id }}/nao-devolvido/" class="form-action">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <input type="hidden" name="obs" class="obs-input" value="">
+                      <button class="btn btn-sm btn-outline-danger btn-action" type="submit"
+                              data-ask-obs="true" title="Marcar como não devolvido">
+                        <i class="bi bi-x-circle"></i> Não devolvido
+                      </button>
+                    </form>
+
+                    <form method="post" action="/pendencias/mov/{{ m.id }}/reprogramar-devolucao/" class="form-action">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <button class="btn btn-sm btn-outline-primary btn-action" type="submit" title="Criar novo lote">
+                        <i class="bi bi-box-seam"></i> Reprogramar
+                      </button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+
+              {% if m.observacoes %}
+                <button class="btn btn-sm btn-outline-secondary"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#obs-{{ m.id }}"
+                        aria-expanded="false"
+                        aria-controls="obs-{{ m.id }}">
+                  <i class="bi bi-chat-left-text"></i> Observações
+                </button>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if m.observacoes %}
+            <div id="obs-{{ m.id }}" class="collapse mt-2">
+              <div class="border rounded p-2 bg-light">
+                <small class="text-muted d-block" style="white-space:pre-line">{{ m.observacoes }}</small>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-success d-flex align-items-center" role="alert">
+      <i class="bi bi-emoji-smile me-2"></i>
+      Nenhuma pendência no momento. 🎉
+    </div>
+  {% endif %}
+</div>
+
+{% block extra_scripts %}
+<script>
+  // auto-submit ao trocar o filtro de tipo
+  document.getElementById('tipo')?.addEventListener('change', function(){ this.form.submit(); });
+
+  // Pergunta observação opcional + trava duplo envio
+  (function(){
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('.btn-action');
+      if (!btn) return;
+      const form = btn.closest('.form-action');
+      if (!form) return;
+
+      if (btn.dataset.askObs === 'true') {
+        const texto = prompt('Deseja registrar uma observação? (opcional)');
+        if (texto !== null) {
+          const inputObs = form.querySelector('.obs-input');
+          if (inputObs) inputObs.value = (texto || '').trim();
+        }
+      }
+      // trava reenvio
+      if (form.dataset.submitted === '1') return;
+      form.dataset.submitted = '1';
+      btn.disabled = true;
+      setTimeout(() => form.submit(), 0);
+    }, { passive: true });
+  })();
+</script>
+{% endblock %}
+{% endblock %}

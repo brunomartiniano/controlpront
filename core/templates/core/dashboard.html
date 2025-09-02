@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block main_container_class %}container-fluid{% endblock %}
+
+{% block content %}
+<style>
+  /* Estilos dos cards e layout */
+  .kpi-row {
+    margin-bottom: 3rem;
+    justify-content: space-between !important;
+    gap: 2.5rem !important;
+  }
+  .kpi-row > div {
+    flex: 1 1 22%;
+    max-width: 24%;
+    min-width: 220px;
+    display: flex !important;
+    justify-content: center;
+  }
+  .kpi-card {
+    width: 100% !important;
+    min-height: 130px;
+    border-radius: 12px;
+    padding: 1.5rem;
+    font-weight: 600;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    word-break: break-word;
+    white-space: normal;
+  }
+  .kpi-card .titulo {
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+  }
+  .kpi-card .valor {
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .card-atraso {
+    width: 100% !important;
+    min-height: 130px;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    text-align: center;
+    font-weight: 700;
+    border: 2px solid #dc3545;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: #dc3545;
+    background-color: rgba(220, 53, 69, 0.1);
+  }
+  .card-atraso h6 {
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .card-atraso .display-4 {
+    font-size: 3.5rem !important;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  .kpi-success { background-color: #198754; }
+  .kpi-warning { background-color: #ffc107; color: #212529; }
+  .kpi-secondary { background-color: #6c757d; color: white; }
+</style>
+
+<div class="container-fluid mt-4">
+  <h2 class="text-primary fw-bold mb-4">
+    <i class="bi bi-speedometer2 me-2"></i> Painel de Acompanhamento
+  </h2>
+
+  <!-- KPIs -->
+  <div class="row g-4 kpi-row mb-4">
+    <div class="col d-flex justify-content-center">
+      <div class="kpi-card kpi-success">
+        <div class="titulo">Entregas Concluídas</div>
+        <div class="valor">{{ kpi_entregas|default:0 }}</div>
+      </div>
+    </div>
+    <div class="col d-flex justify-content-center">
+      <div class="kpi-card kpi-warning">
+        <div class="titulo">Devoluções Concluídas</div>
+        <div class="valor">{{ kpi_devolucoes|default:0 }}</div>
+      </div>
+    </div>
+    <div class="col d-flex justify-content-center">
+      <div class="kpi-card kpi-secondary">
+        <div class="titulo">Solicitações Pendentes</div>
+        <div class="valor">{{ kpi_pendentes|default:0 }}</div>
+      </div>
+    </div>
+    <div class="col d-flex justify-content-center">
+      <div class="card-atraso border-danger shadow-sm text-center text-danger">
+        <h6 class="fw-bold mb-1">Prontuários em Atraso</h6>
+        <p class="display-4 fw-bold mb-0">{{ total_atrasos|default:0 }}</p>
+        <small class="text-muted">Total geral</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Atrasos por setor e últimos lotes atrasados -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card shadow-sm">
+        <div class="card-header bg-danger bg-opacity-10 text-danger fw-bold">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i> Prontuários em Atraso por Setor
+        </div>
+        <ul class="list-group list-group-flush">
+          {% if atrasos_por_setor %}
+            {% for item in atrasos_por_setor %}
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                {{ item.setor_destino__nome|default:"—" }}
+                <span class="badge bg-danger rounded-pill">{{ item.total|default:0 }}</span>
+              </li>
+            {% endfor %}
+          {% else %}
+            <li class="list-group-item text-muted">Nenhum prontuário em atraso encontrado por setor.</li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card shadow-sm">
+        <div class="card-header bg-danger bg-opacity-10 text-danger fw-bold">
+          <i class="bi bi-clock-history me-1"></i> Últimos Lotes com Atrasos
+        </div>
+        <ul class="list-group list-group-flush">
+          {% if lotes_atrasados %}
+            {% for lote in lotes_atrasados %}
+              <li class="list-group-item">
+                <a href="{% url 'core:detalhe_lote' lote.pk %}" class="fw-semibold text-decoration-none">
+                  #{{ lote.numero_lote }}
+                </a>
+                <span class="badge bg-danger ms-2">Atrasado</span>
+                <br>
+                <small class="text-muted">Criado em: {{ lote.criado_em|date:"d/m/Y H:i" }}</small>
+              </li>
+            {% endfor %}
+          {% else %}
+            <li class="list-group-item text-muted">Nenhum lote atrasado recente.</li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gráficos: Dias, Tipos e Usuários em uma linha -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <h6 class="card-title text-center fw-semibold mb-3">Movimentações nos Últimos 7 Dias</h6>
+          <div style="height: 300px;">
+            <canvas id="graficoDias"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <h6 class="card-title text-center fw-semibold mb-3">Tipos de Movimentações</h6>
+          <div style="height: 300px;">
+            <canvas id="graficoTipos"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <h6 class="card-title text-center fw-semibold mb-3">Top 7 Usuários Solicitantes</h6>
+          <div style="height: 300px;">
+            <canvas id="graficoUsers"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lista de lotes recentes -->
+  <div class="card shadow-sm mb-5">
+    <div class="card-body">
+      <h5 class="card-title text-dark fw-bold mb-3">
+        <i class="bi bi-box-seam me-1"></i> Últimos Lotes de Movimentação
+      </h5>
+
+      {% if lotes_recentes %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Número do Lote</th>
+                <th>Tipo</th>
+                <th>Status</th>
+                <th>Qtd. Prontuários</th>
+                <th>Criado em</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lote in lotes_recentes %}
+              <tr>
+                <td>
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="text-decoration-none fw-semibold">
+                    #{{ lote.numero_lote }}
+                  </a>
+                </td>
+                <td>
+                  {% if lote.tipo == 'entrega' %}
+                    <span class="badge bg-primary">{{ lote.get_tipo_display }}</span>
+                  {% elif lote.tipo == 'devolucao' %}
+                    <span class="badge bg-warning text-dark">{{ lote.get_tipo_display }}</span>
+                  {% else %}
+                    {{ lote.get_tipo_display }}
+                  {% endif %}
+                </td>
+                <td>{% include "core/partials/badge_status.html" with status=lote.status %}</td>
+                <td>{{ lote.movimentacoes.count }}</td>
+                <td>{{ lote.criado_em|date:"d/m/Y H:i" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="alert alert-secondary mb-0">Nenhum lote recente encontrado.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# Dados para os gráficos em JSON seguro #}
+{{ labels_dias|default:"[]"|json_script:"labels_dias" }}
+{{ dados_dias|default:"[]"|json_script:"dados_dias" }}
+{{ labels_tipos|default:"[]"|json_script:"labels_tipos" }}
+{{ dados_tipos|default:"[]"|json_script:"dados_tipos" }}
+{{ labels_users|default:"[]"|json_script:"labels_users" }}
+{{ dados_users|default:"[]"|json_script:"dados_users" }}
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const dias          = JSON.parse(document.getElementById('labels_dias').textContent);
+  const dadosDias     = JSON.parse(document.getElementById('dados_dias').textContent);
+  const tipos         = JSON.parse(document.getElementById('labels_tipos').textContent);
+  const dadosTipos    = JSON.parse(document.getElementById('dados_tipos').textContent);
+  const usuarios      = JSON.parse(document.getElementById('labels_users').textContent);
+  const dadosUsuarios = JSON.parse(document.getElementById('dados_users').textContent);
+
+  new Chart(document.getElementById('graficoDias'), {
+    type: 'bar',
+    data: {
+      labels: dias,
+      datasets: [{
+        label: 'Movimentações',
+        data: dadosDias,
+        backgroundColor: 'rgba(13, 110, 253, 0.6)'
+      }]
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  new Chart(document.getElementById('graficoTipos'), {
+    type: 'pie',
+    data: {
+      labels: tipos,
+      datasets: [{
+        data: dadosTipos,
+        backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#6f42c1']
+      }]
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { boxWidth: 14, padding: 12 }
+        }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('graficoUsers'), {
+    type: 'bar',
+    data: {
+      labels: usuarios,
+      datasets: [{
+        label: 'Solicitações',
+        data: dadosUsuarios,
+        backgroundColor: 'rgba(108, 117, 125, 0.6)'
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true } }
+    }
+  });
+</script>
+{% endblock %}

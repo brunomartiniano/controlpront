@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Minhas Movimentações{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+  <style>
+    .mine-card { transition: box-shadow .2s, transform .2s; border-width: 2px !important; }
+    .mine-card:hover { box-shadow: 0 8px 20px rgba(0,0,0,.12); transform: translateY(-2px); }
+    .badge-status { font-weight: 600; }
+    /* feedback visual quando o colapse está aberto */
+    .btn-warning[aria-expanded="true"] { filter: brightness(0.95); }
+  </style>
+
+  <h2 class="fw-bold text-primary mb-4">
+    <i class="bi bi-archive me-2"></i> Minhas Movimentações
+  </h2>
+
+  <div class="mb-3">
+    <span class="badge bg-light text-dark border">
+      <i class="bi bi-building"></i> Setor: {{ setor.nome }}
+    </span>
+  </div>
+
+  {% if lotes %}
+    {% for lote in lotes %}
+      <div class="card shadow-sm mine-card mb-3 border-start border-4
+        {% if lote.tipo == 'entrega' %} border-primary
+        {% elif lote.tipo == 'devolucao' %} border-warning
+        {% else %} border-secondary
+        {% endif %}">
+
+        <div class="card-body d-flex justify-content-between flex-wrap align-items-start">
+
+          <!-- ESQUERDA -->
+          <div class="pe-3">
+            <h5 class="fw-bold mb-1">
+              <i class="bi bi-hash text-muted"></i>
+              <a href="{% url 'core:detalhe_lote' lote.pk %}" class="text-decoration-none">{{ lote.numero_lote }}</a>
+              {% if lote.tipo == 'devolucao' %}
+                <span class="badge text-bg-warning ms-2">Devolução</span>
+              {% else %}
+                <span class="badge text-bg-primary ms-2">Entrega</span>
+              {% endif %}
+            </h5>
+
+            {% with first=lote.movimentacoes.first %}
+              <p class="mb-1">
+                <strong>Origem:</strong> {{ first.setor_origem.nome|default:"—" }} |
+                <strong>Destino:</strong> {{ first.setor_destino.nome|default:"—" }}
+              </p>
+            {% endwith %}
+
+            <p class="mb-1">
+              <strong>Status:</strong>
+              <span class="badge badge-status
+                {% if lote.status == 'concluida' %} text-bg-success
+                {% elif lote.status == 'pendente' %} text-bg-secondary
+                {% elif lote.status == 'aberta' %} text-bg-warning
+                {% elif lote.status == 'em_preparacao' %} text-bg-info
+                {% elif lote.status == 'em_deslocamento' or lote.status == 'em_transito' %} text-bg-primary
+                {% else %} text-bg-secondary
+                {% endif %}">
+                {{ lote.get_status_display }}
+              </span>
+              {% with u=lote.movimentacoes.first %}
+                {% if u %}
+                  <small class="text-muted"> — Último mov. {{ u.data_hora|timesince }} atrás</small>
+                {% endif %}
+              {% endwith %}
+            </p>
+
+            {% if lote.tem_atraso_flag %}
+              <p class="text-danger small mb-0">
+                <i class="bi bi-exclamation-triangle-fill"></i> Contém prontuários em atraso
+              </p>
+            {% endif %}
+
+            {# BOTÃO LARANJA PARA OBSERVAÇÕES (abre colapse) #}
+            {% if lote.obs_count %}
+              <button class="btn btn-sm btn-warning mt-2 shadow-sm"
+                      type="button"
+                      data-bs-toggle="collapse"
+                      data-bs-target="#obs-{{ lote.pk }}"
+                      aria-expanded="false"
+                      aria-controls="obs-{{ lote.pk }}">
+                <i class="bi bi-chat-dots-fill me-1"></i>
+                {{ lote.obs_count }} observação{{ lote.obs_count|pluralize:"s" }}
+              </button>
+            {% endif %}
+          </div>
+
+          <!-- DIREITA -->
+          <div class="text-end">
+            <p class="mb-1"><strong>Criado em:</strong><br>{{ lote.criado_em|date:"d/m/Y H:i" }}</p>
+            <p class="mb-2"><strong>Total de prontuários:</strong> {{ lote.total_itens|default:lote.movimentacoes.count }}</p>
+
+            {% with s=lote.status|lower|cut:" " t=lote.tipo|lower|cut:" " %}
+              {# Regra: SEM POST DIRETO AQUI. Sempre abrir o detalhe p/ conferência por checkbox. #}
+
+              {% if t == 'entrega' %}
+                {% if s == 'em_deslocamento' or s == 'em_transito' %}
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-sm btn-outline-success">
+                    <i class="bi bi-clipboard-check"></i> Conferir e Receber
+                  </a>
+                {% else %}
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-eye"></i> Ver detalhes
+                  </a>
+                {% endif %}
+              {% elif t == 'devolucao' %}
+                {% if s == 'pendente' or s == 'em_deslocamento' or s == 'em_transito' %}
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-sm btn-outline-warning">
+                    <i class="bi bi-clipboard-check"></i> Conferir Devolução
+                  </a>
+                {% else %}
+                  <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-eye"></i> Ver detalhes
+                  </a>
+                {% endif %}
+              {% else %}
+                <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-sm btn-outline-primary">
+                  <i class="bi bi-eye"></i> Ver detalhes
+                </a>
+              {% endif %}
+            {% endwith %}
+          </div>
+
+          {# COLAPSE DE OBSERVAÇÕES (CAIXA COM BORDA WARNING) #}
+          {% if lote.obs_count %}
+            <div class="collapse w-100 mt-3" id="obs-{{ lote.pk }}">
+              <div class="card card-body border-warning">
+                <div class="table-responsive">
+                  <table class="table table-sm table-hover align-middle">
+                    <thead class="table-warning">
+                      <tr>
+                        <th>Prontuário</th>
+                        <th>Paciente</th>
+                        <th>Observação</th>
+                        <th class="text-nowrap">Origem → Destino</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% if lote.movs_com_obs %}
+                        {% for m in lote.movs_com_obs %}
+                          <tr>
+                            <td>
+                              <a href="{% url 'core:detalhes_paciente' prontuario=m.prontuario.numero %}">#{{ m.prontuario.numero }}</a>
+                            </td>
+                            <td>{{ m.prontuario.paciente_nome }}</td>
+                            <td class="text-wrap">{{ m.observacoes|linebreaksbr }}</td>
+                            <td class="text-nowrap">{{ m.setor_origem.nome }} → {{ m.setor_destino.nome }}</td>
+                          </tr>
+                        {% endfor %}
+                      {% else %}
+                        {# Fallback: caso a view não envie movs_com_obs #}
+                        {% for m in lote.movimentacoes.all %}
+                          {% if m.observacoes %}
+                            <tr>
+                              <td>
+                                <a href="{% url 'core:detalhes_paciente' prontuario=m.prontuario.numero %}">#{{ m.prontuario.numero }}</a>
+                              </td>
+                              <td>{{ m.prontuario.paciente_nome }}</td>
+                              <td class="text-wrap">{{ m.observacoes|linebreaksbr }}</td>
+                              <td class="text-nowrap">{{ m.setor_origem.nome }} → {{ m.setor_destino.nome }}</td>
+                            </tr>
+                          {% endif %}
+                        {% empty %}
+                          <tr><td colspan="4" class="text-muted text-center">Sem observações.</td></tr>
+                        {% endfor %}
+                      {% endif %}
+                    </tbody>
+                  </table>
+                </div>
+                <small class="text-muted">
+                  Observações foram registradas pelo SAME durante o encaminhamento do lote.
+                </small>
+              </div>
+            </div>
+          {% endif %}
+
+        </div>
+      </div>
+    {% endfor %}
+
+    {% if is_paginated %}
+      <nav class="mt-4" aria-label="Paginação">
+        <ul class="pagination justify-content-center">
+          {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Anterior">
+                <span aria-hidden="true">&laquo;</span>
+              </a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+          {% endif %}
+
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+              <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Próximo">
+                <span aria-hidden="true">&raquo;</span>
+              </a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="alert alert-secondary">
+      Nenhuma movimentação encontrada para este setor.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+{% block title %}Movimentações por Lote{% endblock %}
+
+{% block extra_head %}
+<style>
+  .card-lote { transition: box-shadow .2s, transform .2s; border-width: 2px !important; }
+  .card-lote:hover { box-shadow: 0 10px 24px rgba(0,0,0,.12); transform: translateY(-2px); }
+  .border-primary-soft { border-color:#0d6efd33 !important; }
+  .border-danger-soft { border-color:#dc354533 !important; }
+  .pill { min-width: 28px; display:inline-block; text-align:center; }
+  .badge-status { font-weight: 600; }
+  .meta { font-size:.9rem; color:#6c757d; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+
+  <h2 class="mb-4 text-primary fw-bold">
+    <i class="bi bi-box me-2"></i> Movimentações por Lote
+  </h2>
+
+  {# Filtros #}
+  <form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-md-3">
+      <label class="form-label">Prontuário ou nome</label>
+      <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Digite o número ou nome">
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label">Número do Lote</label>
+      <input type="text" name="lote" value="{{ lote_query }}" class="form-control" placeholder="Ex: ENT-20250624-001">
+    </div>
+
+    <div class="col-md-2">
+      <label class="form-label">Status</label>
+      <select name="status" class="form-select">
+        <option value="">Todos</option>
+        {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if val == status %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-2">
+      <label class="form-label">Tipo</label>
+      <select name="tipo" class="form-select">
+        <option value="">Todos</option>
+        {% for val, label in tipo_choices %}
+          <option value="{{ val }}" {% if val == tipo %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-2">
+      <label class="form-label">Apenas atrasados?</label>
+      <select name="atraso" class="form-select">
+        <option value="">Todos</option>
+        <option value="1" {% if atraso == '1' %}selected{% endif %}>Sim</option>
+      </select>
+    </div>
+
+    <div class="col-12 d-flex align-items-center gap-3">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="show_empty" name="show_empty" value="1"
+               {% if show_empty == '1' %}checked{% endif %}>
+        <label class="form-check-label" for="show_empty">Mostrar lotes vazios (Entrega)</label>
+      </div>
+
+      <button type="submit" class="btn btn-primary ms-auto">
+        <i class="bi bi-search me-1"></i> Filtrar
+      </button>
+    </div>
+  </form>
+
+  {% if messages %}
+    <div class="mb-3">
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} py-2 mb-2">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% with useri=request.usuario_interno %}
+  {% if page_obj and page_obj.object_list %}
+    {% for lote in page_obj %}
+
+      <div class="card card-lote mb-3
+           {% if lote.tem_atraso_flag %} border-danger border-danger-soft
+           {% elif lote.tipo == 'devolucao' %} border-warning
+           {% else %} border-primary border-primary-soft
+           {% endif %}">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-start">
+
+          {# ESQUERDA: identificação do lote #}
+          <div class="pe-3">
+            <h5 class="fw-bold mb-2">
+              <i class="bi bi-hash text-muted me-1"></i>
+              <a href="{% url 'core:detalhe_lote' lote.pk %}" class="link-primary text-decoration-none">
+                {{ lote.numero_lote }}
+              </a>
+              {% if lote.tipo == 'devolucao' %}
+                <span class="badge text-bg-warning ms-2">Devolução</span>
+              {% else %}
+                <span class="badge text-bg-primary ms-2">Entrega</span>
+              {% endif %}
+            </h5>
+
+            <p class="mb-1">
+              <strong>Status:</strong>
+              <span class="badge badge-status text-bg-{% if lote.status == 'concluida' %}success{% elif lote.status == 'pendente' %}secondary{% elif lote.status == 'aberta' %}warning{% elif lote.status == 'em_preparacao' %}info{% elif lote.status == 'em_deslocamento' or lote.status == 'em_transito' %}primary{% else %}secondary{% endif %}">
+                {{ lote.get_status_display }}
+              </span>
+              {% with lote.movimentacoes.first as ultima %}
+                {% if ultima %}
+                  <small class="text-muted">— Último mov. {{ ultima.data_hora|timesince }} atrás</small>
+                {% endif %}
+              {% endwith %}
+            </p>
+
+            {% with lote.movimentacoes.first as mov %}
+              <p class="mb-1"><strong>Origem:</strong> {{ mov.setor_origem.nome|default:"—" }}</p>
+              <p class="mb-0"><strong>Destino:</strong> {{ mov.setor_destino.nome|default:"—" }}</p>
+            {% endwith %}
+
+            {% if lote.presentes_atrasados_count %}
+              <p class="text-danger small mt-2 mb-0">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                Contém prontuários em atraso.
+              </p>
+            {% endif %}
+          </div>
+
+          {# DIREITA: contadores e ações #}
+          <div class="ms-auto text-end" style="min-width: 300px;">
+            <p class="mb-1 meta"><strong>Criado em:</strong> {{ lote.criado_em|date:"d/m/Y H:i" }}</p>
+            <p class="mb-1"><strong>Total:</strong> {{ lote.total_count|default:0 }}</p>
+
+            {% if lote.tipo == "entrega" %}
+              <div class="mb-1">
+                <strong>Presentes:</strong>
+                <span class="badge bg-primary pill">{{ lote.presentes_count|default:0 }}</span>
+              </div>
+              <div class="mb-1">
+                <i class="bi bi-hospital me-1"></i>Internados:
+                <span class="badge bg-success pill">{{ lote.presentes_internados_count|default:0 }}</span>
+              </div>
+              <div class="mb-1">
+                <i class="bi bi-person-dash me-1"></i>Não internados:
+                <span class="badge bg-secondary pill">{{ lote.presentes_nao_internados_count|default:0 }}</span>
+              </div>
+
+              {% if lote.presentes_atrasados_count %}
+                <div class="mb-1">
+                  <strong>Atrasados:</strong>
+                  <span class="badge bg-danger pill">{{ lote.presentes_atrasados_count }}</span>
+                </div>
+              {% endif %}
+
+              {% if lote.pend_faturamento_count %}
+                <div class="mb-1">
+                  <strong>Faturamento (≥30d):</strong>
+                  <span class="badge bg-danger pill">{{ lote.pend_faturamento_count }}</span>
+                </div>
+              {% endif %}
+
+              {% if lote.em_faturamento_count %}
+                <div class="mb-1">
+                  <strong>Em Faturamento:</strong>
+                  <span class="badge bg-info text-dark pill">{{ lote.em_faturamento_count }}</span>
+                </div>
+              {% endif %}
+            {% else %}
+              <div class="mb-1">
+                <strong>Pendentes DEV:</strong>
+                <span class="badge bg-warning text-dark pill">{{ lote.dev_pendentes_count|default:0 }}</span>
+              </div>
+            {% endif %}
+
+            <div class="mt-2 d-flex flex-wrap gap-2 justify-content-end">
+
+              {# DEVOLUÇÃO — SAME confere no detalhe #}
+              {% if lote.tipo == "devolucao" and useri and useri.setor and useri.setor.nome|default:""|upper == "SAME" %}
+                <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-outline-warning btn-sm">
+                  <i class="bi bi-clipboard-check me-1"></i> Conferir Devolução
+                </a>
+              {% endif %}
+
+              {# ENTREGA — encaminhar p/ logística (regra antiga) #}
+              {% if lote.tipo == "entrega" and useri and useri.setor and useri.setor.nome|default:""|upper == "SAME" %}
+                {% if useri.nivel_acesso == "same" or useri.nivel_acesso == "admin" %}
+                  {% if lote.status == "aberta" or lote.status == "pendente" %}
+                    <a href="{% url 'core:detalhe_lote' lote.pk %}?modo=encaminhar"
+                       class="btn btn-outline-primary btn-sm">
+                      <i class="bi bi-send-check me-1"></i> Encaminhar para Logística
+                    </a>
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+
+              {# ENTREGA — receber #}
+              {% if lote.tipo == "entrega" and lote.status == "em_deslocamento" %}
+                {% with firstmov=lote.movimentacoes.first %}
+                  {% if useri %}
+                    {% if useri.nivel_acesso == "admin" or useri.nivel_acesso == "same" %}
+                      <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-warning btn-sm">
+                        <i class="bi bi-box-arrow-in-down me-1"></i> Conferir e Receber
+                      </a>
+                    {% elif firstmov and firstmov.setor_destino and useri.setor and useri.setor.id == firstmov.setor_destino.id %}
+                      <a href="{% url 'core:detalhe_lote' lote.pk %}" class="btn btn-warning btn-sm">
+                        <i class="bi bi-box-arrow-in-down me-1"></i> Conferir e Receber
+                      </a>
+                    {% endif %}
+                  {% endif %}
+                {% endwith %}
+              {% endif %}
+
+              {# ENTREGA — LOGÍSTICA entregar #}
+              {% if lote.tipo == "entrega" and useri and useri.setor and useri.setor.nome|default:""|upper == "LOGISTICA" and lote.status == "pendente" %}
+                <a href="{% url 'core:confirmar_entrega_parcial' lote.pk %}" class="btn btn-success btn-sm">
+                  <i class="bi bi-check-square me-1"></i> Conferir e Entregar
+                </a>
+              {% endif %}
+
+              {# SAME/Admin — ENVIAR PARA FATURAMENTO (≥30d & pendente) #}
+              {% if lote.tipo == "entrega" and lote.pend_faturamento_count and useri and useri.setor and useri.setor.nome|default:""|upper == "SAME" %}
+                {% if useri.nivel_acesso == "same" or useri.nivel_acesso == "admin" %}
+                  <form method="post" action="{% url 'core:sinalizar_faturamento_lote' lote.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-outline-danger btn-sm">
+                      <i class="bi bi-cash-coin me-1"></i>
+                      Enviar {{ lote.pend_faturamento_count }} p/ Faturamento
+                    </button>
+                  </form>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+    {% endfor %}
+
+    {% if page_obj.has_other_pages %}
+      <nav aria-label="Paginação" class="mt-4">
+        <ul class="pagination justify-content-center">
+          {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?{{ querystring }}&page={{ page_obj.previous_page_number }}">&laquo;</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+          {% endif %}
+
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+              <li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ num }}">{{ num }}</a></li>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?{{ querystring }}&page={{ page_obj.next_page_number }}">&raquo;</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+
+  {% else %}
+    <p class="text-muted">Nenhum lote encontrado com os critérios informados.</p>
+  {% endif %}
+  {% endwith %}
+</div>
+{% endblock %}

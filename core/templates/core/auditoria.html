@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Auditoria de Movimentações{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-primary fw-bold fs-3">
+    <i class="bi bi-shield-check me-2"></i> Auditoria de Movimentações
+  </h2>
+
+  <!-- Filtros -->
+  <form method="get" class="row g-3 mb-4">
+    <div class="col-md-2">
+      <label for="q" class="form-label">Ação</label>
+      <input type="text" name="q" id="q" class="form-control" value="{{ query }}">
+    </div>
+    <div class="col-md-2">
+      <label for="usuario" class="form-label">Usuário</label>
+      <input type="text" name="usuario" id="usuario" class="form-control" value="{{ usuario }}">
+    </div>
+    <div class="col-md-2">
+      <label for="prontuario" class="form-label">Prontuário</label>
+      <input type="text" name="prontuario" id="prontuario" class="form-control" value="{{ prontuario }}">
+    </div>
+    <div class="col-md-2">
+      <label for="lote" class="form-label">Lote</label>
+      <input type="text" name="lote" id="lote" class="form-control" value="{{ lote }}">
+    </div>
+    <div class="col-md-2">
+      <label for="data_inicio" class="form-label">Data Início</label>
+      <input type="date" name="data_inicio" id="data_inicio" class="form-control" value="{{ data_inicio }}">
+    </div>
+    <div class="col-md-2">
+      <label for="data_fim" class="form-label">Data Fim</label>
+      <input type="date" name="data_fim" id="data_fim" class="form-control" value="{{ data_fim }}">
+    </div>
+    <div class="col-md-12 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Filtrar</button>
+    </div>
+  </form>
+
+  <!-- Contador e Ações -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <p class="text-muted mb-0">{{ page_obj.paginator.count }} registro{{ page_obj.paginator.count|pluralize }} encontrado{{ page_obj.paginator.count|pluralize }}</p>
+    <div>
+      <a href="{% url 'core:exportar_auditoria_pdf' %}?q={{ query }}&usuario={{ usuario }}&prontuario={{ prontuario }}&lote={{ lote }}&data_inicio={{ data_inicio }}&data_fim={{ data_fim }}" class="btn btn-outline-danger me-2">
+        <i class="bi bi-file-earmark-pdf"></i> PDF
+      </a>
+      <a href="{% url 'core:exportar_auditoria_csv' %}?q={{ query }}&usuario={{ usuario }}&prontuario={{ prontuario }}&lote={{ lote }}&data_inicio={{ data_inicio }}&data_fim={{ data_fim }}" class="btn btn-outline-success me-2">
+        <i class="bi bi-file-earmark-excel"></i> CSV
+      </a>
+      <a href="{% url 'core:auditoria_logs' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-x-circle"></i> Limpar Filtros
+      </a>
+    </div>
+  </div>
+
+  <!-- Tabela de logs -->
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-dark">
+        <tr>
+          <th>Ação</th>
+          <th>Usuário</th>
+          <th>Data e Hora</th>
+          <th>IP</th>
+          <th>Ver</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in page_obj %}
+        <tr>
+          <td>
+            <span class="badge 
+              {% if 'entrega' in log.acao|lower %}bg-primary
+              {% elif 'devolucao' in log.acao|lower or 'devolvido' in log.acao|lower %}bg-success
+              {% elif 'edicao' in log.acao|lower or 'editado' in log.acao|lower %}bg-warning text-dark
+              {% else %}bg-secondary
+              {% endif %}">
+              <i class="bi 
+                {% if 'entrega' in log.acao|lower %}bi-box-arrow-in-right
+                {% elif 'devolucao' in log.acao|lower or 'devolvido' in log.acao|lower %}bi-box-arrow-left
+                {% elif 'edicao' in log.acao|lower or 'editado' in log.acao|lower %}bi-pencil-square
+                {% else %}bi-gear
+                {% endif %}"></i>
+              {{ log.acao }}
+            </span>
+          </td>
+          <td>{{ log.usuario.username }}</td>
+          <td>{{ log.data_hora|date:"d/m/Y H:i" }}</td>
+          <td>{{ log.ip|default:"-" }}</td>
+          <td>
+            <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#detalhes-{{ log.pk }}">
+              <i class="bi bi-eye-fill"></i>
+            </button>
+          </td>
+        </tr>
+        <tr class="collapse" id="detalhes-{{ log.pk }}">
+          <td colspan="5">
+            <div class="p-3 rounded border-start border-3 border-primary bg-white">
+              <strong>Descrição:</strong><br>
+              {{ log.descricao|default:"-" }}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" class="text-center">Nenhum log encontrado.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Paginação -->
+  <nav aria-label="Navegação da página">
+    <ul class="pagination justify-content-center">
+      {% if page_obj.has_previous %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ query }}&usuario={{ usuario }}&prontuario={{ prontuario }}&lote={{ lote }}&data_inicio={{ data_inicio }}&data_fim={{ data_fim }}">Anterior</a>
+      </li>
+      {% endif %}
+      <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+      {% if page_obj.has_next %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ query }}&usuario={{ usuario }}&prontuario={{ prontuario }}&lote={{ lote }}&data_inicio={{ data_inicio }}&data_fim={{ data_fim }}">Próxima</a>
+      </li>
+      {% endif %}
+    </ul>
+  </nav>
+</div>
+{% endblock %}
